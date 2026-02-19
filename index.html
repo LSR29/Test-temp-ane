@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Evaluación ANE</title>
+    <style>
+        :root { --colerico: #e74c3c; --sanguineo: #f1c40f; --flematico: #3498db; --melancolico: #9b59b6; --ane: #1a73e8; }
+        body { font-family: 'Segoe UI', sans-serif; background: #f0f2f5; display: flex; justify-content: center; padding: 10px; margin: 0; }
+        #test-container { background: white; padding: 20px; border-radius: 20px; box-shadow: 0 10px 40px rgba(0,0,0,0.1); max-width: 550px; width: 100%; margin-top: 10px; }
+        .header { text-align: center; border-bottom: 3px solid var(--ane); margin-bottom: 15px; padding-bottom: 10px; }
+        .header h1 { font-size: 20px; color: var(--ane); margin: 0; }
+        .stats { display: flex; justify-content: space-between; font-size: 12px; font-weight: bold; color: #555; margin-bottom: 15px; background: #e8f0fe; padding: 8px; border-radius: 8px; }
+        .question { margin-bottom: 25px; border-bottom: 1px solid #f0f0f0; padding-bottom: 15px; animation: fadeIn 0.3s; }
+        .question p { font-size: 15px; font-weight: 600; color: #333; margin-bottom: 12px; line-height: 1.4; }
+        .options { display: grid; gap: 8px; }
+        .option-btn { padding: 12px; border: 1px solid #ddd; border-radius: 10px; background: #fff; cursor: pointer; text-align: left; font-size: 14px; transition: 0.2s; }
+        .option-btn.selected { background: var(--ane); color: white; border-color: var(--ane); }
+        #result-box { display: none; text-align: center; }
+        .res-card { background: #fff; border: 2px solid var(--ane); padding: 15px; border-radius: 15px; margin-bottom: 15px; text-align: left; }
+        .res-type { font-size: 22px; font-weight: bold; color: var(--ane); text-align: center; margin-bottom: 10px; }
+        .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 15px; }
+        .info-btn { padding: 10px; border: none; border-radius: 8px; color: white; font-size: 11px; cursor: pointer; font-weight: bold; }
+        .main-btn { width: 100%; padding: 15px; background: var(--ane); color: white; border: none; border-radius: 12px; font-size: 16px; font-weight: bold; cursor: pointer; }
+        .footer-ane { text-align: center; font-size: 11px; color: #999; margin-top: 20px; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    </style>
+</head>
+<body>
+
+<div id="test-container">
+    <div class="header">
+        <h1>Evaluación de Temperamento</h1>
+        <p>Ansiedad no es enfermedad (ANE)</p>
+    </div>
+
+    <div id="quiz-section">
+        <div class="stats">
+            <span id="intentos-txt">Fase: 1 de 3</span>
+            <span id="preguntas-txt">Respondidas: 0/10</span>
+        </div>
+        <div id="quiz"></div>
+        <button class="main-btn" onclick="nextStep()">Continuar Evaluación</button>
+    </div>
+
+    <div id="result-box">
+        <h2 id="final-header">Análisis Final</h2>
+        <div class="res-card">
+            <div id="res-tipo" class="res-type"></div>
+            <div id="res-desc" style="font-size:14px; color:#444; line-height:1.5;"></div>
+            <div id="res-hist" style="margin-top:10px; font-size:13px; font-style:italic; color:#666; border-top:1px dashed #ccc; padding-top:10px;"></div>
+        </div>
+        
+        <p style="font-size:12px; font-weight:bold; margin-bottom:10px;">Estudiar otros perfiles:</p>
+        <div class="info-grid">
+            <button class="info-btn" style="background:var(--colerico)" onclick="showDetail('B')">COLÉRICO</button>
+            <button class="info-btn" style="background:var(--sanguineo); color:#333" onclick="showDetail('A')">SANGUÍNEO</button>
+            <button class="info-btn" style="background:var(--flematico)" onclick="showDetail('C')">FLEMÁTICO</button>
+            <button class="info-btn" style="background:var(--melancolico)" onclick="showDetail('D')">MELANCÓLICO</button>
+        </div>
+        <button class="main-btn" style="background:#6c757d;" onclick="location.reload()">Reiniciar Todo</button>
+    </div>
+
+    <div class="footer-ane">Realizado por el equipo de <strong>ANE</strong></div>
+</div>
+
+<script>
+    // Banco de 30 preguntas únicas
+    const bancoCompleto = [
+        { q: "Si vas tarde a una cita:", a: "No me estreso, aviso que llegaré alegre.", b: "Me esfuerzo al máximo por recuperar tiempo.", c: "Llego tranquilo, la prisa no ayuda.", d: "Me siento muy mal por mi falta de orden." },
+        { q: "Al trabajar en equipo:", a: "Soy el que motiva y cuenta chistes.", b: "Soy el que organiza y da órdenes.", c: "Soy el que apoya y evita peleas.", d: "Soy el que revisa que todo sea perfecto." },
+        { q: "¿Cómo es tu escritorio o mesa?", a: "Lleno de papeles y cosas coloridas.", b: "Práctico, con lo necesario para ganar.", c: "Sencillo y sin muchas cosas.", d: "Todo en su lugar exacto y limpio." },
+        { q: "Si alguien llora frente a ti:", a: "Le doy un abrazo y trato de animarlo.", b: "Le doy un consejo práctico para que pare.", c: "Lo escucho en silencio con calma.", d: "Siento su dolor profundamente." },
+        { q: "Tu mayor defecto según otros:", a: "Hablo demasiado.", b: "Soy muy mandón.", c: "Soy algo lento o perezoso.", d: "Soy muy crítico o pesimista." },
+        { q: "Ante un cambio de planes:", a: "¡Genial, algo nuevo!", b: "Me molesta perder el control.", c: "Me da igual, me adapto.", d: "Me genera ansiedad no saber qué pasará." },
+        { q: "Al hablar por teléfono:", a: "Puedo durar horas conversando.", b: "Soy breve y directo al grano.", c: "Escucho más de lo que hablo.", d: "Prefiero mensajes para pensar qué decir." },
+        { q: "En un restaurante nuevo:", a: "Pido lo más raro o llamativo.", b: "Pido lo que se ve más eficiente.", c: "Pido lo de siempre para estar seguro.", d: "Leo toda la carta antes de elegir." },
+        { q: "¿Cómo reaccionas al tráfico?", a: "Pongo música y canto.", b: "Me desespero y toco el claxon.", c: "Espero con paciencia, qué remedio.", d: "Calculo cuánto tiempo exacto perdí." },
+        { q: "Si te ganas un premio:", a: "Lo grito a los cuatro vientos.", b: "Pienso en cómo invertirlo.", c: "Lo agradezco con una sonrisa.", d: "Pienso en los impuestos o problemas." },
+        { q: "Tu ropa suele ser:", a: "Llamativa o a la moda.", b: "Funcional y de autoridad.", c: "Cómoda y discreta.", d: "Combinada a la perfección." },
+        { q: "Al leer un libro:", a: "Me salto partes para ver el final.", b: "Leo lo que me sirve para mejorar.", c: "Leo despacio para relajarme.", d: "Analizo cada frase del autor." },
+        { q: "Si alguien te cae mal:", a: "Trato de ser amable de todos modos.", b: "Se lo hago notar con mi actitud.", c: "Simplemente lo evito sin pelear.", d: "Analizo por qué sus valores fallan." },
+        { q: "¿Cómo es tu firma?", a: "Grande y con muchos adornos.", b: "Rápida e ilegible pero fuerte.", c: "Sencilla y clara.", d: "Pequeña y muy cuidada." },
+        { q: "Ante un peligro inminente:", a: "Grito y busco ayuda.", b: "Enfrento el problema de frente.", c: "Me quedo paralizado o calmo.", d: "Busco la salida más lógica." },
+        { q: "Tu mayor orgullo es:", a: "Mis amigos y mi popularidad.", b: "Mis logros y éxitos.", c: "Mi paz y tranquilidad interna.", d: "Mi conocimiento y mis principios." },
+        { q: "En el cine prefieres:", a: "Comedias para reír.", b: "Acción o documentales de éxito.", c: "Cualquiera que sea relajante.", d: "Dramas profundos o misterio." },
+        { q: "Si te pierdes en una ciudad:", a: "Le pregunto a cualquiera riendo.", b: "Sigo mi instinto con seguridad.", c: "Busco un lugar tranquilo para ver el mapa.", d: "Me culpo por no haber revisado antes." },
+        { q: "Al dormir:", a: "Me muevo mucho y hablo.", b: "Duermo poco pero con energía.", c: "Duermo profundamente y fácil.", d: "Me cuesta por pensar en el mañana." },
+        { q: "¿Cómo gastas el dinero?", a: "En cosas que me den placer hoy.", b: "En cosas que me den poder o utilidad.", c: "No gasto mucho, ahorro por si acaso.", d: "Solo en cosas de alta calidad." },
+        { q: "En una discusión familiar:", a: "Trato de cambiar el tema con bromas.", b: "Expongo mis razones hasta ganar.", c: "Cedo para que dejen de gritar.", d: "Uso la lógica para demostrar el error." },
+        { q: "Tu mascota ideal:", a: "Un perro juguetón.", b: "Un perro guardián.", c: "Un gato tranquilo.", d: "Peces o algo que no ensucie." },
+        { q: "Si ves un accidente:", a: "Me acerco a ver qué pasó.", b: "Llamo a emergencias y doy órdenes.", c: "Me quedo cerca por si puedo ayudar.", d: "Anoto las placas y los detalles." },
+        { q: "Al aprender algo nuevo:", a: "Aprendo rápido pero me aburro.", b: "Aprendo lo que me da ventaja.", c: "Aprendo a mi ritmo sin presión.", d: "Quiero ser experto en el tema." },
+        { q: "Tu relación con el tiempo:", a: "El tiempo vuela, siempre voy tarde.", b: "El tiempo es oro, no hay que perderlo.", c: "Hay tiempo para todo, tranquilo.", d: "El tiempo debe ser bien organizado." },
+        { q: "Si te sientes triste:", a: "Busco a alguien para hablar.", b: "Me pongo a trabajar más duro.", c: "Me duermo para que pase.", d: "Escribo o reflexiono a solas." },
+        { q: "¿Cómo das instrucciones?", a: "Con muchas palabras y señas.", b: "Cortas y esperando obediencia.", c: "Pidiendo por favor con calma.", d: "Con una lista escrita detallada." },
+        { q: "Ante un halago:", a: "Me emociono y lo devuelvo.", b: "Lo acepto si sé que lo merezco.", c: "Me da un poco de vergüenza.", d: "Pienso si es sincero o por interés." },
+        { q: "En la escuela eras:", a: "El popular o el bromista.", b: "El capitán o el que mandaba.", c: "El que se llevaba bien con todos.", d: "El de las mejores notas o callado." },
+        { q: "Tu mayor deseo es:", a: "Ser amado por todos.", b: "Ser respetado y admirado.", c: "Vivir una vida sin problemas.", d: "Tener la razón y ser perfecto." }
+    ];
+
+    const perfiles = {
+        'A': { t: "Sanguíneo", d: "Eres optimista y sociable. Tu energía ayuda a otros a relajarse. **Tip ANE:** Tu ansiedad nace del miedo al rechazo social.", h: "Referencia: **Oscar Wilde**." },
+        'B': { t: "Colérico", d: "Eres decidido y líder. No te detienes ante obstáculos. **Tip ANE:** Tu ansiedad nace de la falta de control.", h: "Referencia: **Winston Churchill**." },
+        'C': { t: "Flemático", d: "Eres equilibrado y pacífico. Transmites calma. **Tip ANE:** Tu ansiedad nace de los cambios bruscos.", h: "Referencia: **Abraham Lincoln**." },
+        'D': { t: "Melancólico", d: "Eres analítico y fiel. Valoras la verdad. **Tip ANE:** Tu ansiedad nace del perfeccionismo.", h: "Referencia: **Albert Einstein**." }
+    };
+
+    let preguntasRestantes = [...bancoCompleto].sort(() => 0.5 - Math.random());
+    let faseActual = 1;
+    let respuestasFase = [];
+    let puntosTotales = { A: 0, B: 0, C: 0, d: 0 }; // Corregido: D en lugar de d
+    let puntosFinales = { A: 0, B: 0, C: 0, D: 0 };
+
+    function initFase() {
+        respuestasFase = new Array(10).fill(null);
+        document.getElementById('intentos-txt').innerText = `Fase: ${faseActual} de 3`;
+        document.getElementById('preguntas-txt').innerText = `Respondidas: 0/10`;
+        const quizDiv = document.getElementById('quiz');
+        quizDiv.innerHTML = "";
+        
+        let preguntasDeHoy = preguntasRestantes.splice(0, 10);
+
+        preguntasDeHoy.forEach((p, i) => {
+            let d = document.createElement('div');
+            d.className = 'question';
+            d.innerHTML = `<p>${i+1}. ${p.q}</p>
+                <div class="options">
+                    <button class="option-btn" onclick="select(${i}, 'A', this)">${p.a}</button>
+                    <button class="option-btn" onclick="select(${i}, 'B', this)">${p.b}</button>
+                    <button class="option-btn" onclick="select(${i}, 'C', this)">${p.c}</button>
+                    <button class="option-btn" onclick="select(${i}, 'D', this)">${p.d}</button>
+                </div>`;
+            quizDiv.appendChild(d);
+        });
+        window.scrollTo(0,0);
+    }
+
+    function select(idx, val, btn) {
+        respuestasFase[idx] = val;
+        let btns = btn.parentElement.querySelectorAll('.option-btn');
+        btns.forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        let done = respuestasFase.filter(r => r !== null).length;
+        document.getElementById('preguntas-txt').innerText = `Respondidas: ${done}/10`;
+    }
+
+    function nextStep() {
+        if (respuestasFase.includes(null)) {
+            alert("Por favor responde las 10 preguntas de esta fase.");
+            return;
+        }
+
+        // Sumar puntos de esta fase
+        respuestasFase.forEach(r => puntosFinales[r]++);
+
+        if (faseActual < 3) {
+            faseActual++;
+            alert(`Fase ${faseActual-1} completada. Iniciando fase ${faseActual} para mayor precisión.`);
+            initFase();
+        } else {
+            showFinalResult();
+        }
+    }
+
+    function showFinalResult() {
+        document.getElementById('quiz-section').style.display = 'none';
+        document.getElementById('result-box').style.display = 'block';
+        
+        // Calcular el ganador real de las 30 preguntas
+        let winner = Object.keys(puntosFinales).reduce((a, b) => puntosFinales[a] >= puntosFinales[b] ? a : b);
+        let res = perfiles[winner];
+
+        document.getElementById('res-tipo').innerText = "Resultado Final: " + res.t;
+        document.getElementById('res-desc').innerHTML = res.d;
+        document.getElementById('res-hist').innerHTML = "<strong>Famoso Histórico:</strong> " + res.h;
+        window.scrollTo(0,0);
+    }
+
+    function showDetail(t) {
+        document.getElementById('final-header').innerText = "Detalles del Perfil";
+        document.getElementById('res-tipo').innerText = perfiles[t].t;
+        document.getElementById('res-desc').innerHTML = perfiles[t].d;
+        document.getElementById('res-hist').innerHTML = "<strong>Famoso Histórico:</strong> " + perfiles[t].h;
+    }
+
+    initFase();
+</script>
+</body>
+</html>
